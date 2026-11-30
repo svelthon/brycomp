@@ -254,6 +254,9 @@ function templateDots(host, def) {
         seen.add(node);
 
         if (scoped(node, shadowed)) return;
+        // A pattern's value, `case Status.OK:`, the dotted name Python looks
+        // up as it is: a call there would make it a pattern of a class.
+        if (node instanceof $B.ast.MatchValue) return;
 
         if (node instanceof $B.ast.Name && node.ctx instanceof $B.ast.Load && lazy.has(node.id) && !shadowed.has(node.id)) {
             insert(end(node), '()', node);

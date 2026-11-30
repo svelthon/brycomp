@@ -566,6 +566,11 @@ test("a host's template dot becomes its runtime's calls, under the names it give
     expect(brycomp.templateDots(named('readAttr', 'writeAttr'), write)).toBe(
         'def __brycomp_expr_set_0(value, row):\n    (lambda __brycomp_given: writeAttr(row, "label", __brycomp_given))((value))'
     );
+    // A pattern's value, a dotted name Python looks up, is left as it is: its
+    // guard and its body read their dots as any.
+    expect(brycomp.templateDots(named('readAttr', 'writeAttr'), 'def __brycomp_expr_0(code, row):\n    match code:\n        case Status.OK if row.ok:\n            return row.name')).toBe(
+        'def __brycomp_expr_0(code, row):\n    match code:\n        case Status.OK if readAttr(row, "ok"):\n            return readAttr(row, "name")'
+    );
     // A dot over two lines keeps the second, so the next line stays its own.
     expect(brycomp.templateDots(named('readAttr', 'writeAttr'), 'def __brycomp_expr_0(row):\n    n = (row.\n         name)\n    return n')).toBe(
         'def __brycomp_expr_0(row):\n    n = (readAttr(row, "name"\n))\n    return n'
