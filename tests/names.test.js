@@ -22,6 +22,17 @@ const host = {
 const source = 'src/a.py';
 const P = brycomp.PROTO;
 
+// **The block a name read in a block is bound in** is the one Python resolves
+// it to: through a function that only passes it on, past a class around it,
+// whose names a function inside never sees; none for the module's.
+test('the block a name is bound in, past a class, none for the module', () => {
+    const { table, root } = brycomp.compile(host, 'x = 1\ndef f():\n    y = 2\n    class C:\n        y = 3\n        def g(self):\n            return y + x\n    return C\n', { name: 'probe', source });
+    const f = root._ast.body[1];
+    const g = f.body[1].body[1];
+
+    expect([brycomp.nameOwner(table, table.blockOf(g), 'y') === table.blockOf(f), brycomp.nameOwner(table, table.blockOf(g), 'x'), brycomp.nameOwner(table, table.blockOf(g), 'self') === table.blockOf(g)]).toEqual([true, null, true]);
+});
+
 // **What the generated module cannot bind is refused on the line that binds
 // it**, under the host's name: a word JavaScript reserves, with the trailing
 // underscore Python's convention gives it, and a name a JavaScript import

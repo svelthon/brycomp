@@ -87,20 +87,21 @@ const builtinIn = (table, bound) => (name, scope) => {
 };
 
 // Python's symbol table for a module, built once per compile: the module's
-// block, and every block by the AST node it stands for, which Brython marks
-// with `$B.ID` as it builds the table.
+// block, every block by the AST node it stands for, which Brython marks with
+// `$B.ID` as it builds the table, and the block each block stands in.
 function symbolTable(ast, source) {
     const $B = engine();
     const top = $B._PySymtable_Build(ast, source, $B.future_features(ast, source));
     const byNode = new Map();
+    const parents = new Map();
 
     const index = (block) => {
         byNode.set(block.id, block);
-        block.children.forEach(index);
+        block.children.forEach((child) => (parents.set(child, block), index(child)));
     };
     index(top);
 
-    return { top, ast, blockOf: (node) => byNode.get(node[$B.ID]) };
+    return { top, ast, blockOf: (node) => byNode.get(node[$B.ID]), parentOf: (block) => parents.get(block) };
 }
 
 // Where a name resolves in a block: its scope, `GLOBAL_EXPLICIT` and
@@ -110,6 +111,23 @@ const scopeIn = (block, name) => {
 
     return ($B.str_dict_get(block.symbols, name, 0) >> $B.SYMBOL_FLAGS.SCOPE_OFFSET) & $B.SYMBOL_FLAGS.SCOPE_MASK;
 };
+
+// The block a name read in `block` is bound in, as Python resolves it: up
+// through the functions that only pass it on, past a class, whose names a
+// function inside never sees. Null for the module's and the builtins.
+function nameOwner(table, block, name) {
+    const flags = engine().SYMBOL_FLAGS;
+
+    for (let at = block, first = true; at !== undefined; at = table.parentOf(at), first = false) {
+        if (!first && at.type === flags.TYPE_CLASS) continue;
+
+        const scope = scopeIn(at, name);
+
+        if (scope === flags.LOCAL || scope === flags.CELL) return at;
+        if (scope !== flags.FREE && scope !== 0) return null;
+    }
+    return null;
+}
 
 const isGlobalScope = (scope) => {
     const flags = globalThis.__BRYTHON__.SYMBOL_FLAGS;
@@ -358,6 +376,7 @@ export {
     builtinIn,
     symbolTable,
     scopeIn,
+    nameOwner,
     isGlobalScope,
     blockBinds,
     moduleBinds,
