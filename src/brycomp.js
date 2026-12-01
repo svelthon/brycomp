@@ -153,6 +153,7 @@ export {
     declaredExports,
     exportChecks,
     unboundRefusals,
+    pythonExports,
     moduleExports,
     liveExportLines,
     moduleLoad

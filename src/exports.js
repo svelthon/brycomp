@@ -556,6 +556,20 @@ const unboundRefusals = (host, unbound, listedAt) =>
 // name a number, and stayed a number after Python had made it a function again.
 const exportCell = (name) => `__brycomp_export_${name}`;
 
+// What a module of Python hands JavaScript by name, as `from m import *` hands
+// Python: `__all__`'s names when it declares it, else the names it binds, in a
+// branch of an `if` as much as at its top; and what its `__js__` imports
+// (`jsImported`), which `moduleExports` hands on as JavaScript's. Never a
+// private name, `__js__`, nor `default`, which is the module itself.
+function pythonExports(host, { root, table, source, src, jsImported }) {
+    const declaration = declaredExports(host, root._ast, table, source, 0, src);
+    const listed = (n) => declaration === null || declaration.names.includes(n);
+
+    return [...new Set([...(declaration === null ? moduleBinds(table) : declaration.names), ...jsImported.filter(listed)])].filter(
+        (n) => !n.startsWith('_') && n !== 'default'
+    );
+}
+
 // An import re-exported from the variable it is held under (`jsLocal`).
 function moduleExports(host, { exported, jsImported }) {
     const own = (n) => !jsImported.includes(n);
@@ -619,4 +633,4 @@ function moduleLoad(host, { name, eager = false, run, renewed = [] }) {
     ];
 }
 
-export { children, declaredExports, exportChecks, unboundRefusals, exportCell, moduleExports, liveExportLines, moduleLoad };
+export { children, declaredExports, exportChecks, unboundRefusals, exportCell, pythonExports, moduleExports, liveExportLines, moduleLoad };

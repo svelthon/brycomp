@@ -28,6 +28,16 @@ const exported = (src, lineOffset = 0) => {
     return brycomp.declaredExports(host, root._ast, table, source, lineOffset, src);
 };
 
+// **What a module hands JavaScript by name** is what `from m import *` hands
+// Python: `__all__`'s names, else the names it binds, a branch's too, and what
+// `__js__` imports; never a private name, `__js__`, nor `default`.
+test("the names a module hands JavaScript, as from m import * hands Python's", () => {
+    const names = (src) => brycomp.pythonExports(host, { ...brycomp.compile(host, src, { name: 'probe', source }), source, src });
+
+    expect(names('a = 1\nif a:\n    b = 2\n_c = 3\ndefault = 4\n__js__ = {"m": ["x", "_y"]}')).toEqual(['a', 'b', 'x']);
+    expect(names('a = 1\nb = 2\n__all__ = ["b", "x"]\n__js__ = {"m": ["x", "z"]}')).toEqual(['b', 'x']);
+});
+
 test('the list the module ends with, run as Python runs it', () => {
     const src = [
         'def load(): pass',
