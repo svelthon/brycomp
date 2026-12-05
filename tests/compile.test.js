@@ -48,6 +48,28 @@ test('a name that is no builtin leaves the code as Brython wrote it', () => {
     expect(js()).toContain('_b_.max');
 });
 
+// `importjs` is the statement only where what follows it cannot go on a Python
+// expression: a line naming it as Python does, `importjs = 1` in a module or a
+// function, is Python's, as `match` is; the statement, written right or
+// wrong, is read as one.
+test('a line using the name importjs as Python does is Python', () => {
+    const source = 'importjs = 1\nimportjs += 1\nimportjs * 2\nimportjs if importjs else 0\n\ndef f():\n    importjs = 2\n    return importjs(3)\n';
+    const refusal = (src, more = {}) => {
+        try {
+            brycomp.compile(host, src, { ...options, ...more });
+            return 'compiled';
+        } catch (error) {
+            return error.message.split(' (')[0];
+        }
+    };
+
+    expect([refusal(source), refusal(source, { component: true })]).toEqual(['compiled', 'compiled']);
+    expect([refusal('importjs { a } from "./a.js"\n'), refusal('importjs a form "./a.js"\n', { component: true })]).toEqual([
+        'host — importjs belongs to a component; a .py module declares its JavaScript with __js__ = {"module": ["name"]}',
+        'host — importjs expects `importjs <clause> from "module"` or `importjs "module"`, on one line'
+    ]);
+});
+
 // A named escape, `\N{BULLET}`, in a string and in an f-string, is the
 // character, as CPython reads it: the engine fetches the names of Unicode
 // characters by a request Node does not have, and the compile failed with

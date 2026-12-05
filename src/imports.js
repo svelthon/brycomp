@@ -190,8 +190,13 @@ function declaredJsImports(host, ast, table, source, at = (line) => line) {
 // much. There is nothing new to learn, and no ambiguity to invent between a
 // default import and a named one.
 // The word ends where a Python name would: `importjsé` is a name of its own.
-const IMPORTJS = /^importjs(?!\p{XID_Continue})/u;
-const IMPORTJS_ANYWHERE = /^[ \t]+importjs(?!\p{XID_Continue})/u;
+// And it begins the statement where what follows it cannot go on a Python
+// expression, as `match` begins one only there: a name that is no operator of
+// Python's, `{`, `* as` or the module's string. Any other line naming it,
+// `importjs = 1` or `importjs(x)`, is Python's, which may bind the name.
+const STATEMENT = String.raw`(?!\p{XID_Continue})(?=\s+(?:[{'"]|\*\s*as(?!\p{XID_Continue})|(?!(?:if|else|in|is|and|or|not)(?!\p{XID_Continue}))[\p{XID_Start}_]))`;
+const IMPORTJS = new RegExp(`^importjs${STATEMENT}`, 'u');
+const IMPORTJS_ANYWHERE = new RegExp(`^[ \\t]+importjs${STATEMENT}`, 'u');
 // The module's string as JavaScript writes one: anything but its own quote, so
 // `"./O'Brien.svelte"` is a path. An escape is not read, and is refused. A
 // Python comment may follow it, as it may follow any line; a `#` inside the
