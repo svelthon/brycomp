@@ -274,13 +274,25 @@ function holds(value, parts, seen = new Set()) {
 //
 // A statement is found in that parse by where it stands, never by its index:
 // Brython's code generator takes a module's docstring out of the body it
-// compiled, and the two bodies then count differently.
+// compiled, and the two bodies then count differently. At any depth, a
+// statement a caller handed from a branch it took for the module's (`if
+// True:`) among them: looked for at the module's own level alone, it was not
+// found, and the reading failed.
 function runStatements(src, statements) {
     const $B = engine();
     const name = '__brycomp_all__';
     const tree = $B._PyPegen.run_parser(new $B.Parser(src, name, 'file'));
     const at = (node) => `${node.lineno}:${node.col_offset}`;
-    const parsed = new Map(tree.body.map((node) => [at(node), node]));
+    const parsed = new Map();
+    const index = (body) => {
+        for (const node of body ?? []) {
+            parsed.set(at(node), node);
+            for (const field of ['body', 'orelse', 'finalbody']) index(node[field]);
+            for (const one of [...(node.handlers ?? []), ...(node.cases ?? [])]) index(one.body);
+        }
+    };
+
+    index(tree.body);
     const namespace = {};
     const original = $B.namespace;
     const counter = $B.id_counter(counterStart(name));

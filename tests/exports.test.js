@@ -52,6 +52,19 @@ test('the list the module ends with, run as Python runs it', () => {
     expect(exported(src, 4)).toEqual({ names: ['load', 'save'], line: 9 });
 });
 
+// A statement handed at the module's level from a branch of the source, the
+// one a literal condition takes, as a reader of the module hands it (`if
+// True:`), is run where it stands there: looked for among the module's own
+// statements alone, it was not found, and the reading failed.
+test('a statement handed from a branch is run where it stands in the source', () => {
+    const src = 'def load(): pass\nif True:\n    __all__ = ["load"]\n';
+    const { root, table } = brycomp.compile(host, src, { name: 'probe', source });
+
+    root._ast.body = root._ast.body.flatMap((node) => (node instanceof globalThis.__BRYTHON__.ast.If ? node.body : [node]));
+
+    expect(brycomp.declaredExports(host, root._ast, table, source, 0, src)).toEqual({ names: ['load'], line: 3 });
+});
+
 // Left out, it exported nothing and said nothing, where CPython's `from m
 // import *` raises `TypeError: Item in __all__ must be str`.
 test('an entry that is not a string is refused on the line that set the list', () => {
