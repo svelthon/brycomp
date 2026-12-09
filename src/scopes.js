@@ -230,6 +230,20 @@ const keptByOperator = (parent, node) => {
     );
 };
 
+// Where a builtin of `READS_ONLY` only reads the value it is given: anywhere
+// among its arguments, but `min`, `max` and `iter` given it alone, and `sum`
+// first. Given two, `max(__all__, [])` answers the list itself, `iter(f,
+// __all__)` hands it to the `==` of what `f` returns, and `sum([], __all__)`
+// answers its start for an empty sum: each a list changed in place unseen.
+const ALONE = new Set(['min', 'max', 'iter']);
+
+const onlyRead = (call, node) => {
+    if (ALONE.has(call.func.id)) return call.args.length === 1 && call.args[0] === node;
+    if (call.func.id === 'sum') return call.args[0] === node;
+
+    return call.args.includes(node);
+};
+
 // Whether a read of a value the compiler reads statically, `__all__` or
 // `__js__`, keeps it where the compiler sees it. Handed on, `names = __all__`,
 // `alias = __js__["m"]` or `list.clear(__all__)`, it can be changed by what no
@@ -255,7 +269,7 @@ const keepsValue = (parent, grand, node, builtin, methods = true) => {
             parent.func instanceof $B.ast.Name &&
             READS_ONLY.has(parent.func.id) &&
             builtin(parent.func.id) &&
-            parent.args.includes(node)) ||
+            onlyRead(parent, node)) ||
         (parent instanceof $B.ast.Call &&
             parent.func instanceof $B.ast.Attribute &&
             parent.func.value instanceof $B.ast.Constant &&

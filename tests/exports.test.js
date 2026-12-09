@@ -189,6 +189,21 @@ test('the list an operator hands to an operand of the author’s is handed on, t
     }
 });
 
+// A builtin that reads its argument reads it alone or first: given two,
+// `max(__all__, [])` answers the list itself, `iter(f, __all__)` hands it to
+// the `==` of what `f` returns, and `sum([], __all__)` answers its start, each
+// a list changed in place where read for the builtin's.
+test('the list a builtin answers or compares, rather than reads, is handed on', () => {
+    const module = (read) => `def a(): pass\ndef b(): pass\n__all__ = ["a"]\n${read}\n`;
+
+    for (const read of ['max(__all__, []).append("b")', 'min(__all__, ["z"]).append("b")', 'sum([], __all__).append("b")', 'x = list(iter(f, __all__))']) {
+        expect(() => exported(module(read))).toThrow(/is handed on where/);
+    }
+    for (const read of ['x = max(__all__)', 'x = min(__all__, key=len)', 'x = list(iter(__all__))', 'x = sorted(__all__)']) {
+        expect(exported(module(read)).names).toEqual(['a']);
+    }
+});
+
 // What a copy holds or a loop takes is the list's own items: a list inside it
 // is changed through them. A read stands where the list holds strings alone, or
 // not: at the top of the module, after the statements before it, and in a

@@ -30,7 +30,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "bryvend": "~3.14.31"
+    "bryvend": "~3.14.32"
   },
   "devDependencies": {
     "bryvend": "file:../bryvend",
