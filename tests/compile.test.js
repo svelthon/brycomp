@@ -365,6 +365,30 @@ test("the host's rewrite runs before the translation, and a host with none leave
     expect(brycomp.compile(plain, 'x = TWO\n', options).src).toBe('x = TWO\n');
 });
 
+// **A declaration the host adds to the tree is Python's own** (`host.scopes`):
+// handed the tree before Python reads its scopes, and whether it is a
+// component's, a `global` added there writes the module's name, and Python
+// answers for it what it answers for one written by hand, a parameter refused.
+test("the host's scopes add to the tree a declaration Python reads as its own", () => {
+    const told = [];
+    const declaring = {
+        ...plain,
+        scopes: (tree, { component }) => {
+            const $B = globalThis.__BRYTHON__;
+            const [fn] = tree.body.filter((node) => node instanceof $B.ast.FunctionDef);
+            const declared = Object.assign(new $B.ast.Global(['x']), { lineno: fn.lineno + 1, col_offset: 4, end_lineno: fn.lineno + 1, end_col_offset: 4 });
+
+            told.push(component);
+            fn.body.unshift(declared);
+        }
+    };
+    const options = { name: 'a', source: 'src/a.py', component: true };
+
+    expect(brycomp.compile(declaring, 'x = 0\ndef f():\n    x = 1\n', options).js).toContain('locals_src_a_py.x = $temp');
+    expect(told).toEqual([true]);
+    expect(() => brycomp.compile(declaring, 'x = 0\ndef f(x):\n    pass\n', options)).toThrow(/name 'x' is parameter and global \(src\/a\.py:3\)/);
+});
+
 // **And the JavaScript is compiled from the words the host has it read**
 // (`host.translate`), handed the tree the analysis read and the names
 // JavaScript gives the module, while the analysis and the source stay the

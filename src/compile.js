@@ -69,7 +69,7 @@ export function compile(
 
     src = host.rewrite === undefined ? lifted.source : host.rewrite(lifted.source, { source, lineOffset, component, bound, jsNames });
 
-    const translating = { name, source, named, lineOffset, authored, ranges, src };
+    const translating = { name, source, named, lineOffset, authored, ranges, src, component };
     const root = compilePython(host, src, translating);
 
     // Python's symbol table, which says what every name means in every scope.

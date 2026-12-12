@@ -90,7 +90,7 @@ function fastEmission($B, member) {
 // imports, which keeps its path. `src` is the source as the author's lines
 // stand, registered for Brython to quote, and `authored`, `ranges` and
 // `lineOffset` say where a Python error stands in the file (`pythonError`).
-function compilePython(host, text, { name, source, named = null, lineOffset = 0, authored = '', ranges = [], src = text }) {
+function compilePython(host, text, { name, source, named = null, lineOffset = 0, authored = '', ranges = [], src = text, component = false }) {
     const $B = engine();
 
     // Brython reads the source back out of this cache to quote the offending
@@ -142,12 +142,28 @@ function compilePython(host, text, { name, source, named = null, lineOffset = 0,
 
     const plain = host.fast ? fastEmission($B, host.fast) : () => {};
 
+    // What the host makes of the tree before Python reads its scopes off it
+    // (`host.scopes`): a declaration it adds there is Python's own, answered
+    // as one written by hand would be. The host reads the scopes itself with
+    // the table as Python builds it.
+    const build = $B._PySymtable_Build;
+
+    if (host.scopes) {
+        $B._PySymtable_Build = function (ast, ...rest) {
+            $B._PySymtable_Build = build;
+            host.scopes(ast, { source, component });
+
+            return build.call(this, ast, ...rest);
+        };
+    }
+
     try {
         return $B.py2js({ src: text, filename: source }, name, [name]);
     } catch (error) {
         throw pythonError(host, error, source, lineOffset, authored, ranges, src);
     } finally {
         plain();
+        $B._PySymtable_Build = build;
         $B.ast.FunctionDef.prototype.to_js = compiled;
         $B.id_counter(counter);
         $B.lambda_magic = tag;
